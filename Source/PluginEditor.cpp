@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "BinaryData.h"
 
 namespace summit::ui
 {
@@ -935,6 +936,8 @@ SummitMasterEditor::SummitMasterEditor (SummitMasterProcessor& p)
     setResizeLimits (kBaseW * 2 / 3, kBaseH * 2 / 3, kBaseW * 2, kBaseH * 2);
     if (auto* c = getConstrainer())
         c->setFixedAspectRatio ((double) kBaseW / (double) kBaseH);
+    logo1x = juce::ImageCache::getFromMemory (BinaryData::logo_1x_png, BinaryData::logo_1x_pngSize);
+    logo2x = juce::ImageCache::getFromMemory (BinaryData::logo_2x_png, BinaryData::logo_2x_pngSize);
     setSize (kBaseW, kBaseH);
 
     showPage (proc.uiPage.load());
@@ -966,17 +969,30 @@ void SummitMasterEditor::paint (juce::Graphics& g)
     // header is painted here, scaled with the content
     const float s = (float) getWidth() / (float) kBaseW;
     g.addTransform (juce::AffineTransform::scale (s));
+    // Title, then the hand-drawn V/O/I/D logo, drawn in the title's ink
+    const float midY = 12.0f + kHeaderH * 0.5f;
+    const auto titleFont = font (22.0f, true), lineFont = font (22.0f);
+    const float w1 = juce::GlyphArrangement::getStringWidth (titleFont, "CRITICAL");
+    const float w2 = juce::GlyphArrangement::getStringWidth (lineFont, "LINE");
     g.setColour (colours::text);
-    g.setFont (font (22.0f, true));
-    g.drawText ("SUMMIT", 18, 10, 110, 30, juce::Justification::centredLeft);
+    g.setFont (titleFont);
+    g.drawText ("CRITICAL", juce::Rectangle<float> (18.0f, midY - 15.0f, w1 + 4.0f, 30.0f), juce::Justification::centredLeft);
     g.setColour (colours::accent);
-    g.setFont (font (22.0f));
-    g.drawText ("MASTER", 118, 10, 120, 30, juce::Justification::centredLeft);
+    g.setFont (lineFont);
+    g.drawText ("LINE", juce::Rectangle<float> (18.0f + w1 + 9.0f, midY - 15.0f, w2 + 4.0f, 30.0f), juce::Justification::centredLeft);
+    const auto& logo = g.getInternalContext().getPhysicalPixelScaleFactor() >= 1.5f ? logo2x : logo1x;
+    if (logo1x.isValid() && logo.isValid())
+    {
+        const float h = (float) kHeaderH - 4.0f, w = h * (float) logo1x.getWidth() / (float) logo1x.getHeight();
+        g.setColour (colours::text);
+        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+        g.drawImage (logo, juce::Rectangle<float> (18.0f + w1 + w2 + 24.0f, midY - h * 0.5f, w, h), juce::RectanglePlacement::stretchToFit, true);
+    }
 
     // Warning whenever the monitor EQ is changing what you hear (shown on every page)
     if (monitorEqWasActive)
     {
-        const juce::Rectangle<float> w (590.0f, 19.0f, 138.0f, 24.0f);
+        const juce::Rectangle<float> w (590.0f, 12.0f + kHeaderH * 0.5f - 12.0f, 138.0f, 24.0f);
         g.setColour (colours::gr.withAlpha (0.18f));
         g.fillRoundedRectangle (w, 12.0f);
         g.setColour (colours::gr);
@@ -996,13 +1012,14 @@ void SummitMasterEditor::resized()
     contoursPage.setBounds (0, 0, kBaseW, kBaseH);
 
     auto r = juce::Rectangle<int> (0, 0, kBaseW, kBaseH).reduced (12);
-    auto header = r.removeFromTop (38);
-    masterTab.setBounds (250, header.getY() + 7, 96, 24);
-    drumTab.setBounds (354, header.getY() + 7, 96, 24);
-    contoursTab.setBounds (458, header.getY() + 7, 112, 24);
-    bypassButton.setBounds (header.removeFromRight (90).reduced (0, 6));
+    auto header = r.removeFromTop (kHeaderH);
+    const int tabY = header.getCentreY() - 12;
+    masterTab.setBounds (250, tabY, 96, 24);
+    drumTab.setBounds (354, tabY, 96, 24);
+    contoursTab.setBounds (458, tabY, 112, 24);
+    bypassButton.setBounds (header.removeFromRight (90).withSizeKeepingCentre (90, 26));
     header.removeFromRight (10);
-    presetBox.setBounds (header.removeFromRight (220).reduced (0, 6));
+    presetBox.setBounds (header.removeFromRight (220).withSizeKeepingCentre (220, 26));
     r.removeFromTop (6);
 
     meters.setBounds (r.removeFromRight (250));

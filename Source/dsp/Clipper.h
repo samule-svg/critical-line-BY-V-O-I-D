@@ -1,4 +1,4 @@
-// Summit Master - 4x oversampled soft clipper for drum transients
+// Critical Line - 4x oversampled soft clipper for drum transients
 //
 // Signal is raised by 'drive', soft-clipped at 0 dBFS, then lowered by 'drive'
 // again: the overall level is unchanged and only peaks more than 'drive' dB

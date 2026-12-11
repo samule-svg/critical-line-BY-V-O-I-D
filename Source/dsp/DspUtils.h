@@ -1,4 +1,4 @@
-// Summit Master - DSP utilities (dependency-free)
+// Critical Line - DSP utilities (dependency-free)
 #pragma once
 
 #include <algorithm>

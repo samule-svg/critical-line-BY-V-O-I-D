@@ -1,4 +1,4 @@
-// Summit Master - mid/side width with mono-bass (side high-pass)
+// Critical Line - mid/side width with mono-bass (side high-pass)
 #pragma once
 
 #include "DspUtils.h"

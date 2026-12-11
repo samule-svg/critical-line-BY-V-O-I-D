@@ -2,8 +2,8 @@
 REM Copies the built plugin into the standard VST3 folder. Right-click -> Run as administrator.
 setlocal
 cd /d "%~dp0"
-set SRC=build\SummitMaster_artefacts\Release\VST3\Summit Master.vst3
-set DST=%CommonProgramFiles%\VST3\Summit Master.vst3
+set SRC=build\CriticalLine_artefacts\Release\VST3\Critical Line.vst3
+set DST=%CommonProgramFiles%\VST3\Critical Line.vst3
 
 if not exist "%SRC%" (
     echo Plugin not built yet - run build_windows.bat first.
@@ -15,4 +15,4 @@ xcopy "%SRC%" "%DST%\" /e /i /y >nul || (
     exit /b 1
 )
 echo Installed to %DST%
-echo In FL Studio: Options ^> Manage plugins ^> Find plugins, then add "Summit Master" to the Master mixer track.
+echo In FL Studio: Options ^> Manage plugins ^> Find plugins, then add "Critical Line" to the Master mixer track.

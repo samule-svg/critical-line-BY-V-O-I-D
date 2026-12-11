@@ -1,4 +1,4 @@
-// Offline test-suite for the Summit Master DSP engine (no JUCE needed).
+// Offline test-suite for the Critical Line DSP engine (no JUCE needed).
 // Build: g++ -std=c++17 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Werror test_engine.cpp
 #include "../Source/dsp/MasteringEngine.h"
 

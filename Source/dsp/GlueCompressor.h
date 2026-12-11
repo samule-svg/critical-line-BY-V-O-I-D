@@ -1,4 +1,4 @@
-// Summit Master - stereo-linked feed-forward "glue" compressor
+// Critical Line - stereo-linked feed-forward "glue" compressor
 #pragma once
 
 #include "DspUtils.h"

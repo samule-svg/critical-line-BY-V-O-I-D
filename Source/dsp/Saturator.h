@@ -1,4 +1,4 @@
-// Summit Master - 4x oversampled tape-style saturation with latency-aligned dry/wet
+// Critical Line - 4x oversampled tape-style saturation with latency-aligned dry/wet
 #pragma once
 
 #include "Oversampler.h"

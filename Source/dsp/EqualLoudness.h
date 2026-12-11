@@ -1,4 +1,4 @@
-// Summit Master - equal-loudness contours (Fletcher-Munson / ISO 226), monitor EQ and analyzer
+// Critical Line - equal-loudness contours (Fletcher-Munson / ISO 226), monitor EQ and analyzer
 //
 // Contour model: ISO 226:2003 parameter set (alpha_f, L_U, T_f at the 29 preferred
 // one-third-octave frequencies 20 Hz .. 12.5 kHz) with the standard's formulas for

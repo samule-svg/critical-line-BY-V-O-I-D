@@ -1,4 +1,4 @@
-// Summit Master - 4-band mastering EQ (low cut, low shelf, mid bell, high shelf)
+// Critical Line - 4-band mastering EQ (low cut, low shelf, mid bell, high shelf)
 #pragma once
 
 #include "DspUtils.h"

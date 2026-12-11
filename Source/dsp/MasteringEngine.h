@@ -1,4 +1,4 @@
-// Summit Master - full mastering chain
+// Critical Line - full mastering chain
 // Input -> EQ -> Drum Bands -> Punch -> Glue Comp -> Saturation (4x OS) -> Drum Clip (4x OS)
 //       -> Stereo Width -> TP Limiter -> Output -> [meters] -> Monitor EQ (equal-loudness, never rendered)
 #pragma once

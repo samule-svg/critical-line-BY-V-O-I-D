@@ -1,8 +1,8 @@
-// Whole-plugin tests for Summit Master (JUCE). They run the real AudioProcessor the way a DAW
-// does, then load the built Summit Master.vst3 through JUCE's VST3 host and check it again.
+// Whole-plugin tests for Critical Line (JUCE). They run the real AudioProcessor the way a DAW
+// does, then load the built Critical Line.vst3 through JUCE's VST3 host and check it again.
 //
-//   cmake -B build -DSUMMIT_BUILD_HOST_TESTS=ON && cmake --build build
-//   build/SummitHostTests_artefacts/Release/SummitHostTests "build/SummitMaster_artefacts/Release/VST3/Summit Master.vst3" [screenshot-prefix]
+//   cmake -B build -DCRITICAL_LINE_BUILD_HOST_TESTS=ON && cmake --build build
+//   build/CriticalLineHostTests_artefacts/Release/CriticalLineHostTests "build/CriticalLine_artefacts/Release/VST3/Critical Line.vst3" [screenshot-prefix]
 //
 // Checks: every parameter (range, text both ways), every sample rate and block size, the
 // reported latency against an impulse, the host bypass, the limiter ceiling under random
@@ -302,7 +302,7 @@ void testHosted (const juce::String& vst3Path)
     format.findAllTypesForFile (found, vst3Path);
     check (found.size() == 1, "one plugin in " + vst3Path + " (" + juce::String (found.size()) + ")");
     if (found.isEmpty()) return;
-    check (found[0]->name == "Summit Master", "named Summit Master (" + found[0]->name + ")");
+    check (found[0]->name == "Critical Line", "named Critical Line (" + found[0]->name + ")");
     check (! found[0]->isInstrument, "an effect, not an instrument");
 
     for (double sr : { 44100.0, 96000.0 })
@@ -333,7 +333,7 @@ void testHosted (const juce::String& vst3Path)
 int main (int argc, char* argv[])
 {
     juce::ScopedJuceInitialiser_GUI gui;
-    const bool quick = juce::SystemStats::getEnvironmentVariable ("SUMMIT_QUICK", {}).isNotEmpty();
+    const bool quick = juce::SystemStats::getEnvironmentVariable ("CRITICAL_LINE_QUICK", {}).isNotEmpty();
 
     testParameters();
     if (! quick) testRatesAndBlocks();

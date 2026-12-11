@@ -1,4 +1,4 @@
-// Summit Master - 4x polyphase FIR oversampler (linear phase, Kaiser-windowed sinc)
+// Critical Line - 4x polyphase FIR oversampler (linear phase, Kaiser-windowed sinc)
 #pragma once
 
 #include "DspUtils.h"

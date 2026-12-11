@@ -5,7 +5,7 @@ SummitMasterProcessor::SummitMasterProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput ("Input", juce::AudioChannelSet::stereo(), true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      apvts (*this, nullptr, "SummitMasterState", summit::params::createLayout()),
+      apvts (*this, nullptr, "SummitMasterState", summit::params::createLayout()),   // name from before the rename: saved projects depend on it
       reader (apvts)
 {
 }

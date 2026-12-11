@@ -1,4 +1,4 @@
-// Summit Master - look-ahead true-peak brickwall limiter
+// Critical Line - look-ahead true-peak brickwall limiter
 //
 // Gain path per sample m (all at base rate):
 //   s[m]  = true-peak estimate around sample m (8x interpolated, both adjacent segments)

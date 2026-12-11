@@ -192,7 +192,8 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
-    static constexpr int kBaseW = 1180, kBaseH = 640;   // the design size; the window scales it
+    static constexpr int kBaseW = 1180, kBaseH = 680;   // the design size; the window scales it
+    static constexpr int kHeaderH = 78;                  // tall enough for the logo's pen strokes to read
 
 private:
     void timerCallback() override;
@@ -200,6 +201,7 @@ private:
     SummitMasterProcessor& proc;
     summit::ui::LookAndFeel lnf;
     juce::Component content; // laid out at kBaseW x kBaseH, scaled as a whole when resizing
+    juce::Image logo1x, logo2x; // the V/O/I/D logo (from Thesia): the image gives the strokes, paint gives the ink
 
     void showPage (int page);
 

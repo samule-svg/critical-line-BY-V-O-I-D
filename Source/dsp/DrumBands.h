@@ -1,4 +1,4 @@
-// Summit Master - 3-band drum shaper for full mixes
+// Critical Line - 3-band drum shaper for full mixes
 //
 //   KICK  (below xLow)  |  SNARE / BODY (xLow .. xHigh)  |  HATS / AIR (above xHigh)
 //

@@ -1,4 +1,4 @@
-// Summit Master - ITU-R BS.1770-4 / EBU R128 loudness meter
+// Critical Line - ITU-R BS.1770-4 / EBU R128 loudness meter
 // Momentary (400 ms), short-term (3 s), integrated (gated) and loudness range is not included.
 #pragma once
 

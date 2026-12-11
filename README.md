@@ -1,8 +1,10 @@
-# Summit Master: mastering plugin for FL Studio
+# Critical Line by V.O.I.D: mastering plugin for FL Studio
+
+*(Formerly Summit Master. FL Studio projects that used it open with Critical Line: its plugin ID is unchanged.)*
 
 | Master | Drums | Contours |
 |---|---|---|
-| ![Master page](docs/previews/summit_master_page.png) | ![Drums page](docs/previews/summit_drums_page.png) | ![Contours page](docs/previews/summit_contours_page.png) |
+| ![Master page](docs/previews/critical_line_master_page.png) | ![Drums page](docs/previews/critical_line_drums_page.png) | ![Contours page](docs/previews/critical_line_contours_page.png) |
 
 *Screenshots of the running plugin, rendered by the plugin tests (`tests/PluginHostTests.cpp`).*
 
@@ -68,10 +70,10 @@ Details that matter in FL Studio:
 ## Download a ready-built plugin
 
 Every push to `main` builds the plugin on GitHub and publishes it on the repository's **Releases** page
-(right-hand side of the repo page), with `Summit-Master-Windows.zip` and `Summit-Master-macOS.zip`. No login
+(right-hand side of the repo page), with `Critical-Line-Windows.zip` and `Critical-Line-macOS.zip`. No login
 needed, and the downloads never expire. The release only goes up if every test below passes.
 
-Windows: unzip, copy `Summit Master.vst3` to `C:\Program Files\Common Files\VST3`, then in FL Studio go to
+Windows: unzip, copy `Critical Line.vst3` to `C:\Program Files\Common Files\VST3`, then in FL Studio go to
 Options → Manage plugins → Find installed plugins. No Visual C++ Redistributable needed.
 
 ## Building (Windows)
@@ -79,9 +81,9 @@ Options → Manage plugins → Find installed plugins. No Visual C++ Redistribut
 You need **Visual Studio 2022 or newer** with the *Desktop development with C++* workload, **CMake ≥ 3.22**, and **Git**.
 
 1. Double-click `build_windows.bat`. The first build downloads JUCE 8.0.14 automatically, which takes a few minutes. The script also builds and runs the DSP self-tests.
-2. Right-click `install_windows.bat` and choose **Run as administrator**. It copies `Summit Master.vst3` into `C:\Program Files\Common Files\VST3\`.
+2. Right-click `install_windows.bat` and choose **Run as administrator**. It copies `Critical Line.vst3` into `C:\Program Files\Common Files\VST3\`.
 3. In FL Studio, go to **Options → Manage plugins → Find plugins**.
-4. Put **Summit Master** in the **last slot of the Master mixer track**.
+4. Put **Critical Line** in the **last slot of the Master mixer track**.
 
 Using an existing JUCE checkout: `cmake -B build -A x64 -DJUCE_DIR=C:/path/to/JUCE`
 
@@ -89,7 +91,7 @@ Using an existing JUCE checkout: `cmake -B build -A x64 -DJUCE_DIR=C:/path/to/JU
 
 ```
 cmake -B build -G Xcode
-cmake --build build --config Release --target SummitMaster_VST3 SummitMaster_AU
+cmake --build build --config Release --target CriticalLine_VST3 CriticalLine_AU
 ```
 Copy the results to `~/Library/Audio/Plug-Ins/VST3` and `~/Library/Audio/Plug-Ins/Components`.
 
@@ -151,14 +153,14 @@ The whole-plugin tests (`tests/PluginHostTests.cpp`, about 900 checks) run the r
 * random automation of every parameter, silence in → silence out, every factory preset
 * save/recall of every parameter, the preset and the page, plus a corrupt chunk being ignored
 * the editor on every page at three sizes (and the screenshots above)
-* then the built `Summit Master.vst3` is loaded through JUCE's VST3 host, the way FL Studio loads it, and checked again
+* then the built `Critical Line.vst3` is loaded through JUCE's VST3 host, the way FL Studio loads it, and checked again
 
 GitHub runs both suites (GCC and Clang, with sanitizers) and fails the build on any compiler warning in the plugin's own code.
 
 ```
-cmake -B build -DCMAKE_BUILD_TYPE=Release -DSUMMIT_BUILD_HOST_TESTS=ON
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DCRITICAL_LINE_BUILD_HOST_TESTS=ON
 cmake --build build --config Release
-build/SummitHostTests_artefacts/Release/SummitHostTests "build/SummitMaster_artefacts/Release/VST3/Summit Master.vst3" screenshot
+build/CriticalLineHostTests_artefacts/Release/CriticalLineHostTests "build/CriticalLine_artefacts/Release/VST3/Critical Line.vst3" screenshot
 ```
 
 ## Known limits

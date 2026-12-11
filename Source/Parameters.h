@@ -37,12 +37,14 @@ inline juce::NormalisableRange<float> skewed (float lo, float hi, float centre, 
 
 inline juce::String fmt (float v, int decimals, const juce::String& unit)
 {
-    return juce::String (v, decimals) + (unit.isEmpty() ? "" : " " + unit);
+    // juce::String (v, 0) means "as many decimals as needed", not none: round explicitly
+    const auto number = decimals <= 0 ? juce::String (juce::roundToInt (v)) : juce::String (v, decimals);
+    return number + (unit.isEmpty() ? "" : " " + unit);
 }
 
 inline juce::String fmtHz (float v)
 {
-    return v >= 1000.0f ? juce::String (v / 1000.0f, v >= 10000.0f ? 1 : 2) + " kHz"
+    return v >= 999.5f ? juce::String (v / 1000.0f, v >= 9995.0f ? 1 : 2) + " kHz"   // 999.7 reads "1.00 kHz", not "1000 Hz"
                         : juce::String (juce::roundToInt (v)) + " Hz";
 }
 
@@ -54,8 +56,20 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     auto addFloat = [&] (const char* id, const String& name, NormalisableRange<float> range, float def,
                          std::function<String (float, int)> toText, const String& label = {})
     {
+        // Typed values: accept what the knob shows ("4.11 kHz", "Off", "-1.00 dBTP", "+40 %")
+        auto fromText = [lowest = range.start] (const String& text)
+        {
+            const auto t = text.trim().toLowerCase();
+            if (t.startsWith ("off"))
+                return lowest;
+            float v = t.retainCharacters ("0123456789.-+").getFloatValue();
+            if (t.containsChar ('k'))   // kHz
+                v *= 1000.0f;
+            return v;
+        };
         layout.add (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, range, def,
-                        AudioParameterFloatAttributes().withLabel (label).withStringFromValueFunction (std::move (toText))));
+                        AudioParameterFloatAttributes().withLabel (label).withStringFromValueFunction (std::move (toText))
+                                                       .withValueFromStringFunction (fromText)));
     };
     auto addBool = [&] (const char* id, const String& name, bool def)
     {

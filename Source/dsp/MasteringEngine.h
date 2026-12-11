@@ -251,7 +251,7 @@ private:
     template <typename Proc>
     void processSection (Proc& p, LinearSmoother& mix, bool& wasOff, float* l, float* r, int n) noexcept
     {
-        if (! mix.isSmoothing() && mix.getCurrent() == 0.0f)
+        if (! mix.isSmoothing() && sameValue (mix.getCurrent(), 0.0f))
         {
             wasOff = true;
             return; // fully off: zero-latency module can be skipped entirely
@@ -262,7 +262,7 @@ private:
             wasOff = false;
         }
 
-        if (! mix.isSmoothing() && mix.getCurrent() == 1.0f)
+        if (! mix.isSmoothing() && sameValue (mix.getCurrent(), 1.0f))
         {
             p.process (l, r, n);
             return;

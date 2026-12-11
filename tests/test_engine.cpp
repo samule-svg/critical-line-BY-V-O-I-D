@@ -253,7 +253,7 @@ static void testLimiter()
         CHECK (gainToDb (pk) <= -1.0f + 1e-4f, "sample peak %.4f dBFS <= ceiling fs=%g", gainToDb (pk), fs);
         bool finite = true; for (size_t i = 0; i < n; ++i) finite &= std::isfinite (L[i]) && std::isfinite (R[i]);
         CHECK (finite, "limiter output finite");
-        if (fs == 44100.0) { writeRaw ("lim_noise_L.f32", L); writeRaw ("lim_noise_R.f32", R); }
+        if (summit::sameValue (fs, 44100.0)) { writeRaw ("lim_noise_L.f32", L); writeRaw ("lim_noise_R.f32", R); }
     }
     // Classic inter-sample-peak torture test: fs/4 sine at 45 deg phase has samples at 0.707*A
     {
@@ -434,7 +434,7 @@ static void testDrumTransients()
     float maxAct = 0;
     auto L = src, R = src;
     for (size_t i = 0; i < L.size(); i += 512) { d.process (L.data() + i, R.data() + i, 512); for (int b = 0; b < 3; ++b) maxAct = std::max (maxAct, std::abs (d.getActivityDb (b))); }
-    CHECK (maxAct == 0.0f, "neutral settings = no gain change (%.3g dB)", maxAct);
+    CHECK (summit::sameValue (maxAct, 0.0f), "neutral settings = no gain change (%.3g dB)", maxAct);
 }
 
 static void testDrumSteadyToneDistortion()
@@ -493,7 +493,7 @@ static void testDrumSolo()
 static void testClipper()
 {
     std::printf ("[drums: clipper]\n");
-    CHECK (Clipper::shape (2.0f, 1.0f) == 1.0f && Clipper::shape (-3.0f, 1.0f) == -1.0f, "hard clip (softness 0)");
+    CHECK (summit::sameValue (Clipper::shape (2.0f, 1.0f), 1.0f) && summit::sameValue (Clipper::shape (-3.0f, 1.0f), -1.0f), "hard clip (softness 0)");
     CHECK (std::abs (Clipper::shape (0.49f, 0.5f) - 0.49f) < 1e-7f, "linear below knee");
     CHECK (std::abs (Clipper::shape (0.5001f, 0.5f) - 0.5001f) < 1e-4f, "continuous at knee");
     float mx = 0; for (float u = 0; u < 50; u += 0.01f) mx = std::max (mx, std::abs (Clipper::shape (u, 0.5f)));
@@ -580,7 +580,7 @@ static void testMonitorEqFit()
                     worst = std::max (worst, std::abs (tgt - got));
                 }
                 CHECK (worst < 1.5, "fs=%g %s %g->83 phon: fit error %.2f dB (step %.3f ms)", fs, mode == 1 ? "comp" : "sim", (double) listen, worst, ms);
-                if (fs == 48000 && listen == 40.0f && mode == 1)
+                if (summit::sameValue (fs, 48000.0) && summit::sameValue (listen, 40.0f) && mode == 1)
                     std::printf ("  compensate 40->83 phon: target @50 Hz %+.1f dB, fit %+.1f dB; per-block step %.3f ms\n",
                                  m.targetDb (50) - m.targetDb (1000), m.fittedDb (50) - m.fittedDb (1000), ms);
                 // never boosts above 0 dB overall (padding)
@@ -615,9 +615,9 @@ static void testMonitorEqRenderSafety()
     const auto rendered = runWith (1, true, lRender);
     float diffRender = 0, diffOn = 0;
     for (size_t i = 0; i < off.size(); ++i) { diffRender = std::max (diffRender, std::abs (rendered[i] - off[i])); diffOn = std::max (diffOn, std::abs (on[i] - off[i])); }
-    CHECK (diffRender == 0.0f, "offline render output identical to EQ off (max diff %.2e)", diffRender);
+    CHECK (summit::sameValue (diffRender, 0.0f), "offline render output identical to EQ off (max diff %.2e)", diffRender);
     CHECK (diffOn > 1e-3f, "monitor EQ audible in realtime (diff %.3f)", diffOn);
-    CHECK (lOn == lOff, "meters unaffected by monitor EQ (%.3f vs %.3f LUFS)", lOn, lOff);
+    CHECK (summit::sameValue (lOn, lOff), "meters unaffected by monitor EQ (%.3f vs %.3f LUFS)", lOn, lOff);
 
     // switching to offline mid-stream must cut it off instantly
     MasteringEngine e; auto s = neutral(); s.monitorEq.mode = 1; s.monitorEq.listenPhon = 40; e.setSettings (s); e.prepare (fs, 512);
@@ -629,7 +629,7 @@ static void testMonitorEqRenderSafety()
     e.process (L.data() + 48000, R.data() + 48000, 48000);
     ref.process (L2.data() + 48000, R2.data() + 48000, 48000);
     float d = 0; for (size_t i = 48000; i < L.size(); ++i) d = std::max (d, std::abs (L[i] - L2[i]));
-    CHECK (d == 0.0f, "going offline disables it from the very next sample (diff %.2e)", d);
+    CHECK (summit::sameValue (d, 0.0f), "going offline disables it from the very next sample (diff %.2e)", d);
 }
 
 static void testThirdOctaveAnalyzer()
@@ -792,7 +792,7 @@ static void testDenormalsAndSpeed()
     const double tSilent = run (false, blocks); // decaying tails -> denormal risk
     std::printf ("  10 s audio: loud %.3f s, silence-after-loud %.3f s (realtime factor %.0fx)\n", tLoud, tSilent, 10.0 / tLoud);
     CHECK (tSilent < tLoud * 1.3, "no denormal slowdown on silence (%.3f vs %.3f)", tSilent, tLoud);
-    CHECK (L[511] == 0.0f || std::abs (L[511]) < 1e-30f || std::isfinite (L[511]), "silence finite");
+    CHECK (std::isfinite (L[511]), "silence finite");
 }
 
 int main (int argc, char** argv)

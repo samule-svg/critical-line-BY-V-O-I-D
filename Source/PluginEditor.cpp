@@ -317,7 +317,7 @@ void EqCurve::paint (juce::Graphics& g)
     for (float db : { -12.0f, -6.0f, 0.0f, 6.0f, 12.0f })
     {
         const float y = h * 0.5f - db / 18.0f * (h * 0.5f - 4.0f);
-        g.setColour (db == 0.0f ? colours::dimText.withAlpha (0.5f) : colours::panelEdge.withAlpha (0.6f));
+        g.setColour (std::abs (db) < 0.01f ? colours::dimText.withAlpha (0.5f) : colours::panelEdge.withAlpha (0.6f));
         g.drawHorizontalLine ((int) y, 2.0f, w - 2.0f);
         g.setColour (colours::dimText.withAlpha (0.6f));
         g.drawText ((db > 0 ? "+" : "") + juce::String ((int) db), 4, (int) y - 12, 30, 12, juce::Justification::left);
@@ -489,8 +489,10 @@ void ContourGraph::paint (juce::Graphics& g)
         g.setColour (colours::panelEdge.withAlpha (0.6f));
         g.drawVerticalLine ((int) fx (f), plot.getY(), plot.getBottom());
         g.setColour (colours::dimText.withAlpha (0.8f));
+        // the last label sits flush with the plot's right edge instead of being cut in half
+        const int lx = std::min ((int) fx (f) - 15, (int) plot.getRight() - 30);
         g.drawText (f >= 1000.0f ? juce::String ((int) (f / 1000)) + "k" : juce::String ((int) f),
-                    (int) fx (f) - 15, (int) plot.getBottom() + 3, 30, 12, juce::Justification::centred);
+                    lx, (int) plot.getBottom() + 3, 30, 12, f >= 20000.0f ? juce::Justification::centredRight : juce::Justification::centred);
     }
     g.drawText ("dB SPL", 2, (int) plot.getY() - 4, (int) left + 20, 10, juce::Justification::left);
 
@@ -564,9 +566,9 @@ void ContourGraph::paint (juce::Graphics& g)
         g.setColour (colours::text);
         g.drawText (t, (int) lg.getX() + 28, (int) y - 1, 220, 12, juce::Justification::left);
     };
-    row (0, colours::accent, "Listening level  " + juce::String (listen, 0) + " phon");
-    row (1, colours::text, "Reference  " + juce::String (ref, 0) + " phon (dashed)");
-    row (2, colours::accent2, signalPresent ? "Program, 1/3 octave  (~" + juce::String (programPhon, 0) + " phon at 1 kHz)"
+    row (0, colours::accent, "Listening level  " + juce::String (juce::roundToInt (listen)) + " phon");
+    row (1, colours::text, "Reference  " + juce::String (juce::roundToInt (ref)) + " phon (dashed)");
+    row (2, colours::accent2, signalPresent ? "Program, 1/3 octave  (~" + juce::String (juce::roundToInt (programPhon)) + " phon at 1 kHz)"
                                             : juce::String ("Program, 1/3 octave  (no signal)"));
 }
 
@@ -597,7 +599,7 @@ void BalanceView::paint (juce::Graphics& g)
         g.fillRect (juce::Rectangle<float>::leftTopRightBottom (x + cw * 0.2f, juce::jmin (y, mid), x + cw * 0.8f, juce::jmax (y, mid)));
         g.setColour (colours::text);
         g.setFont (font (11.0f, true));
-        g.drawText (hasValues ? ((v > 0.0f ? "+" : "") + juce::String (v, 0)) : juce::String ("--"),
+        g.drawText (hasValues ? ((v >= 0.5f ? "+" : "") + juce::String (juce::roundToInt (v))) : juce::String ("--"),
                     (int) x, (int) r.getY(), (int) cw, 12, juce::Justification::centred);
         g.setColour (colours::dimText);
         g.setFont (font (10.0f, true));

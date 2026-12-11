@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(SummitMaster VERSION 1.0.0 LANGUAGES C CXX)
+project(SummitMaster VERSION 1.0.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -73,4 +73,27 @@ if(SUMMIT_BUILD_TESTS)
     target_include_directories(summit_dsp_tests PRIVATE Source)
     enable_testing()
     add_test(NAME summit_dsp_tests COMMAND summit_dsp_tests)
+endif()
+
+# ---------------------------------------------------------------------------
+# Whole-plugin tests (JUCE): every parameter, sample rate and block size, latency and bypass,
+# automation, presets, save / recall, the editor (with screenshots), and the built VST3 loaded
+# the way a DAW loads it. The GitHub build runs them on Linux.
+option(SUMMIT_BUILD_HOST_TESTS "Build the whole-plugin and hosted-VST3 tests" OFF)
+if(SUMMIT_BUILD_HOST_TESTS)
+    juce_add_console_app(SummitHostTests PRODUCT_NAME "SummitHostTests")
+    target_sources(SummitHostTests PRIVATE
+        tests/PluginHostTests.cpp
+        Source/PluginProcessor.cpp
+        Source/PluginEditor.cpp)
+    target_include_directories(SummitHostTests PRIVATE Source)
+    target_compile_definitions(SummitHostTests PRIVATE
+        "JucePlugin_Name=\"Summit Master\""
+        JUCE_PLUGINHOST_VST3=1
+        JUCE_MODAL_LOOPS_PERMITTED=1
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0)
+    target_link_libraries(SummitHostTests
+        PRIVATE juce::juce_audio_utils
+        PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 endif()

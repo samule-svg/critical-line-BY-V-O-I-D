@@ -292,7 +292,7 @@ private:
         {
             const double nv = tgt.g[b] + (cur.g[b] - tgt.g[b]) * glide;
             const double v = std::abs (nv - tgt.g[b]) < 1e-4 ? tgt.g[b] : nv;
-            if (v != cur.g[b]) { cur.g[b] = v; changed = true; }
+            if (! sameValue (v, cur.g[b])) { cur.g[b] = v; changed = true; }
         }
         const float np = tgt.pad + (cur.pad - tgt.pad) * glide;
         cur.pad = std::abs (np - tgt.pad) < 1e-4f ? tgt.pad : np;

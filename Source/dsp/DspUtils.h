@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 #if defined(__SSE__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 1)
@@ -13,6 +14,11 @@
 
 namespace summit
 {
+// Exact equality for floats, where exact is what's meant (a value unchanged, a switch fully off).
+// Spelled out so -Wfloat-equal doesn't flag the deliberate cases.
+template <typename T>
+inline bool sameValue (T a, T b) noexcept { return std::equal_to<T>() (a, b); }
+
 //==============================================================================
 // Enables flush-to-zero / denormals-are-zero for the scope (restores on exit).
 // Decaying filter tails otherwise produce denormal numbers that are 10-100x
@@ -74,7 +80,7 @@ public:
 
     void setTarget (float t) noexcept
     {
-        if (t == target)
+        if (sameValue (t, target))
             return;
         target = t;
         stepsLeft = rampLen;

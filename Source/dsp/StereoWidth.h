@@ -28,7 +28,7 @@ public:
 
     void setSettings (const WidthSettings& s) noexcept
     {
-        const bool freqChanged = s.monoBassHz != settings.monoBassHz;
+        const bool freqChanged = ! sameValue (s.monoBassHz, settings.monoBassHz);
         settings = s;
         width.setTarget (clampT (s.width, 0.0f, 2.0f));
         bassMix.setTarget (s.monoBassHz > 20.0f ? 1.0f : 0.0f);

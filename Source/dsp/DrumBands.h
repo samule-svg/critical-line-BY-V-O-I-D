@@ -201,7 +201,7 @@ private:
     void stepCrossover() noexcept
     {
         const float tL = clampedLow(), tH = clampedHigh();
-        if (tL == curLow && tH == curHigh)
+        if (sameValue (tL, curLow) && sameValue (tH, curHigh))
             return;
         auto gl = [this] (float c, float t)
         {

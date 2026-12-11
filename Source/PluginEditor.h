@@ -65,7 +65,7 @@ public:
     // Otherwise: reduction amount (0..12 dB).
     enum class ActivityStyle { none, bipolar, reduction };
     void setActivityStyle (ActivityStyle s) { activityStyle = s; resized(); }
-    void setActivity (float db) { if (db != activityDb) { activityDb = db; repaint (activityBounds()); } }
+    void setActivity (float db) { if (! juce::exactlyEqual (db, activityDb)) { activityDb = db; repaint (activityBounds()); } }
     juce::Rectangle<int> getContentArea() const;
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -192,10 +192,10 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
+    static constexpr int kBaseW = 1180, kBaseH = 640;   // the design size; the window scales it
+
 private:
     void timerCallback() override;
-
-    static constexpr int kBaseW = 1180, kBaseH = 640;
 
     SummitMasterProcessor& proc;
     summit::ui::LookAndFeel lnf;

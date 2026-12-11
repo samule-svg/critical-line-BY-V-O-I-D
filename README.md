@@ -2,9 +2,9 @@
 
 | Master | Drums | Contours |
 |---|---|---|
-| ![Master page](docs/previews/summit_master_page_v3.png) | ![Drums page](docs/previews/summit_drums_page_v3.png) | ![Contours page](docs/previews/summit_contours_page_v3.png) |
+| ![Master page](docs/previews/summit_master_page.png) | ![Drums page](docs/previews/summit_drums_page.png) | ![Contours page](docs/previews/summit_contours_page.png) |
 
-*Previews are drawn from the GUI code's layout and colours (not screenshots of a running build).*
+*Screenshots of the running plugin, rendered by the plugin tests (`tests/PluginHostTests.cpp`).*
 
 A complete mastering chain in one VST3 (and AU on macOS), built with JUCE 8. Three pages: **MASTER**, **DRUMS** and **CONTOURS**.
 
@@ -65,6 +65,15 @@ Details that matter in FL Studio:
 * The page you were on is saved with the project. Presets never change the Contours-page settings, since those describe your listening setup rather than the master.
 * The window is resizable (drag the corner) and double-clicking a knob resets it.
 
+## Download a ready-built plugin
+
+Every push to `main` builds the plugin on GitHub and publishes it on the repository's **Releases** page
+(right-hand side of the repo page), with `Summit-Master-Windows.zip` and `Summit-Master-macOS.zip`. No login
+needed, and the downloads never expire. The release only goes up if every test below passes.
+
+Windows: unzip, copy `Summit Master.vst3` to `C:\Program Files\Common Files\VST3`, then in FL Studio go to
+Options → Manage plugins → Find installed plugins. No Visual C++ Redistributable needed.
+
 ## Building (Windows)
 
 You need **Visual Studio 2022 or newer** with the *Desktop development with C++* workload, **CMake ≥ 3.22**, and **Git**.
@@ -110,7 +119,8 @@ Source/dsp/          dependency-free DSP engine (header-only, testable without J
 Source/Parameters.h  parameter IDs / ranges / presets
 Source/PluginProcessor.*  JUCE AudioProcessor
 Source/PluginEditor.*     GUI
-tests/test_engine.cpp     303 automated DSP checks
+tests/test_engine.cpp     313 automated DSP checks (no JUCE needed)
+tests/PluginHostTests.cpp whole-plugin and hosted-VST3 tests (JUCE)
 ```
 
 ## Verification
@@ -133,6 +143,23 @@ The test suite (`tests/test_engine.cpp`) runs under AddressSanitizer and UBSan, 
   * The meters are unaffected by the monitor EQ.
   * The analyzer is calibrated within 0.6 dB at every tested band and sample rate.
 * A denormal-slowdown check.
+
+The whole-plugin tests (`tests/PluginHostTests.cpp`, about 900 checks) run the real plugin the way a DAW does:
+* every parameter's display text reads back when typed in (including "4.11 kHz" and "Off")
+* every sample rate from 22.05 to 192 kHz with block sizes from 1 to 8192: finite, and under the −1 dBTP ceiling with the limiter driven 18 dB
+* the reported latency matches where an impulse actually comes out, and the host bypass is that exact delay (bit-identical to the input)
+* random automation of every parameter, silence in → silence out, every factory preset
+* save/recall of every parameter, the preset and the page, plus a corrupt chunk being ignored
+* the editor on every page at three sizes (and the screenshots above)
+* then the built `Summit Master.vst3` is loaded through JUCE's VST3 host, the way FL Studio loads it, and checked again
+
+GitHub runs both suites (GCC and Clang, with sanitizers) and fails the build on any compiler warning in the plugin's own code.
+
+```
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DSUMMIT_BUILD_HOST_TESTS=ON
+cmake --build build --config Release
+build/SummitHostTests_artefacts/Release/SummitHostTests "build/SummitMaster_artefacts/Release/VST3/Summit Master.vst3" screenshot
+```
 
 ## Known limits
 

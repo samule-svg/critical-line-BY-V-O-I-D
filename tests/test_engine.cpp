@@ -5,7 +5,6 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <random>
@@ -69,10 +68,41 @@ static void runEngine (MasteringEngine& e, std::vector<float>& L, std::vector<fl
     }
 }
 
+// Random numbers that are the same on every platform. std::mt19937's output is fixed by the
+// standard, but the distributions (uniform_real_distribution, normal_distribution) are not:
+// MSVC, libstdc++ and libc++ each produce different values, so the test signals (and their
+// measured crest factors) would differ from one compiler to the next.
+struct PortableUniform
+{
+    float lo, hi;
+    PortableUniform (float a, float b) : lo (a), hi (b) {}
+    float operator() (std::mt19937& r) const { return lo + (hi - lo) * (float) ((double) (r() >> 8) / 16777216.0); }
+};
+struct PortableNormal   // Box-Muller from the raw generator
+{
+    float mean, sd;
+    bool hasSpare = false;
+    double spare = 0.0;
+    PortableNormal (float m, float s) : mean (m), sd (s) {}
+    float operator() (std::mt19937& r)
+    {
+        if (hasSpare) { hasSpare = false; return mean + sd * (float) spare; }
+        double u1 = 0.0;
+        while (u1 <= 1.0e-12) u1 = (double) r() / 4294967296.0;
+        const double u2 = (double) r() / 4294967296.0, mag = std::sqrt (-2.0 * std::log (u1));
+        spare = mag * std::sin (6.283185307179586 * u2);
+        hasSpare = true;
+        return mean + sd * (float) (mag * std::cos (6.283185307179586 * u2));
+    }
+};
+
 static void writeRaw (const std::string& name, const std::vector<float>& v)
 {
-    // raw float dumps for optional external analysis (portable temp folder)
-    std::ofstream f (std::filesystem::temp_directory_path() / name, std::ios::binary);
+    // raw float dumps for optional external analysis, in the system's temp folder
+    // (no std::filesystem: it needs macOS 10.15, and the plugin supports 10.13)
+    const char* dir = std::getenv ("TMPDIR");
+    if (dir == nullptr) dir = std::getenv ("TEMP");
+    std::ofstream f (std::string (dir != nullptr ? dir : ".") + "/" + name, std::ios::binary);
     f.write ((const char*) v.data(), (std::streamsize) (v.size() * sizeof (float)));
 }
 
@@ -215,7 +245,7 @@ static void testWidth()
     std::printf ("[width]\n");
     const double fs = 48000;
     StereoWidth w; WidthSettings s; s.width = 0; w.setSettings (s); w.prepare (fs);
-    std::mt19937 rng (1); std::normal_distribution<float> nd (0, 0.1f);
+    std::mt19937 rng (1); PortableNormal nd (0, 0.1f);
     std::vector<float> L (48000), R (48000);
     for (size_t i = 0; i < L.size(); ++i) { L[i] = nd (rng); R[i] = nd (rng); }
     w.process (L.data(), R.data(), (int) L.size());
@@ -242,7 +272,7 @@ static void testLimiter()
     {
         TruePeakLimiter lim; LimiterSettings ls; ls.ceilingDb = -1; ls.inputGainDb = 20; ls.releaseMs = 50;
         lim.setSettings (ls); lim.prepare (fs);
-        std::mt19937 rng (42); std::normal_distribution<float> nd (0, 0.2f);
+        std::mt19937 rng (42); PortableNormal nd (0, 0.2f);
         const size_t n = (size_t) fs * 5;
         std::vector<float> L (n), R (n);
         for (size_t i = 0; i < n; ++i) { L[i] = nd (rng); R[i] = 0.7f * L[i] + nd (rng) * 0.3f; }
@@ -332,7 +362,7 @@ static std::vector<float> drumLoop (double fs, size_t n, unsigned seed = 3)
     // kick (55 Hz, pitch drop, 250 ms decay) on beats, snare (200 Hz tone + noise) on backbeats,
     // closed hats (high-passed noise) on 8ths, plus a quiet sustained pad.
     std::vector<float> x (n, 0.0f);
-    std::mt19937 rng (seed); std::normal_distribution<float> nd (0, 1);
+    std::mt19937 rng (seed); PortableNormal nd (0, 1);
     const size_t beat = (size_t) (fs * 0.5);
     for (size_t t0 = 0; t0 < n; t0 += beat)
     {
@@ -714,7 +744,7 @@ static void testFuzzAndCeiling()
 {
     std::printf ("[fuzz: random params / block sizes / sample rates]\n");
     std::mt19937 rng (1234);
-    std::uniform_real_distribution<float> u (0, 1);
+    PortableUniform u (0, 1);
     for (double fs : { 22050.0, 44100.0, 48000.0, 96000.0, 192000.0 })
     {
         MasteringEngine e; e.prepare (fs, 4096);
@@ -722,7 +752,7 @@ static void testFuzzAndCeiling()
         bool allFinite = true; float worstOver = -150.0f;
         const size_t total = (size_t) (fs * 6);
         std::vector<float> L (4097), R (4097);
-        std::normal_distribution<float> nd (0, 0.3f);
+        PortableNormal nd (0, 0.3f);
         size_t done = 0;
         while (done < total)
         {
@@ -779,7 +809,7 @@ static void testDenormalsAndSpeed()
     auto run = [&] (bool loud, int blocks)
     {
         auto t0 = std::chrono::steady_clock::now();
-        std::mt19937 rng (7); std::normal_distribution<float> nd (0, 0.3f);
+        std::mt19937 rng (7); PortableNormal nd (0, 0.3f);
         for (int b = 0; b < blocks; ++b)
         {
             for (int i = 0; i < 512; ++i) { L[(size_t) i] = loud ? nd (rng) : 0.0f; R[(size_t) i] = loud ? nd (rng) : 0.0f; }

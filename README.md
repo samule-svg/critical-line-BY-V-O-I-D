@@ -63,9 +63,39 @@ Details that matter in FL Studio:
 * **FL's bypass is routed to the plugin's own bypass.** It's click-free and stays latency-aligned, so toggling it never shifts timing.
 * Every on/off switch crossfades, so nothing clicks when you automate it.
 * Integrated LUFS resets automatically each time playback starts, and there's a manual Reset too.
-* Factory presets appear in FL's preset menu: Init, Gentle Glue, Streaming (−14 LUFS), Loud Modern, Warm Tape, Punchy Drums, Tight Kick & Snare, Wide & Clean.
+* **33 factory presets** appear in FL's preset menu (see *Presets* below).
 * The page you were on is saved with the project. Presets never change the Contours-page settings, since those describe your listening setup rather than the master.
 * The window is resizable (drag the corner) and double-clicking a knob resets it.
+
+## Presets
+
+33 starting points. Each one sets the whole chain; the Contours page (your listening setup) is never touched.
+The loudness column is what each preset gives a typical unmastered mix that goes in at −18 LUFS (measured
+by the plugin's own meter in the tests). Your mix will land somewhere else, so always finish by setting
+the Limiter Gain against the Integrated meter.
+
+| Group | Preset | LUFS out | Group | Preset | LUFS out |
+|---|---|---|---|---|---|
+| Basics | Init (transparent) | −18.6 | Genres | Lo-Fi Chill | −15.2 |
+| | Gentle Glue | −15.8 | | R&B Smooth | −14.9 |
+| | Loud Modern | −10.1 | | Afrobeats Bounce | −12.7 |
+| | Warm Tape | −15.6 | | Jazz Natural | −17.3 |
+| | Wide & Clean | −14.7 | | Orchestral Wide | −19.0 |
+| Drums | Punchy Drums | −13.5 | | Acoustic Intimate | −17.8 |
+| | Tight Kick & Snare | −16.2 | | Ambient Space | −17.3 |
+| Genres | Hip-Hop Boom | −10.8 | Targets | Streaming (−14 LUFS) | −14.1 |
+| | Trap 808 | −10.5 | | Apple Music (−16) | −16.0 |
+| | EDM Festival | −7.3 | | Broadcast (−23) | −23.0 |
+| | Techno Warehouse | −10.8 | | Club Loud (−8) | −8.3 |
+| | House Groove | −12.5 | | Vinyl Prep (−3 dBTP, mono bass to 300 Hz) | −17.2 |
+| | Drum & Bass | −9.9 | Character | Analog Console | −15.8 |
+| | Dubstep Weight | −10.3 | | Crystal Air | −15.4 |
+| | Pop Radio | −10.7 | Fixes | Muddy Mix Rescue | −16.8 |
+| | Rock Anthem | −9.5 | | Harsh Top Tamer | −16.6 |
+| | Metal Wall | −11.7 | | | |
+
+The four target presets are tested to land within 1 LU of their target on that −18 LUFS mix.
+Broadcast also keeps true peak at −2 dBTP or lower (EBU R128 asks for −1).
 
 ## Download a ready-built plugin
 
@@ -148,6 +178,7 @@ The test suite (`tests/test_engine.cpp`) runs under AddressSanitizer and UBSan, 
 
 The whole-plugin tests (`tests/PluginHostTests.cpp`, about 900 checks) run the real plugin the way a DAW does:
 * every parameter's display text reads back when typed in (including "4.11 kHz" and "Off")
+* every preset: values inside their knobs' ranges, unique names, and the loudness each one delivers (the targets within 1 LU)
 * every sample rate from 22.05 to 192 kHz with block sizes from 1 to 8192: finite, and under the −1 dBTP ceiling with the limiter driven 18 dB
 * the reported latency matches where an impulse actually comes out, and the host bypass is that exact delay (bit-identical to the input)
 * random automation of every parameter, silence in → silence out, every factory preset

@@ -16,6 +16,7 @@
 #include <cmath>
 #include <iostream>
 #include <memory>
+#include <set>
 
 namespace
 {
@@ -214,6 +215,78 @@ void testPresets()
         const auto st = run (*p, sr, 512, 1.0, 0.7f, rng);
         check (st.finite && dB (st.peak) <= 0.0f, name + ": finite and under 0 dBFS (" + juce::String (dB (st.peak), 2) + ")");
         check (std::abs (p->apvts.getRawParameterValue (summit::params::elcListen)->load() - 45.0f) < 0.01f, name + " keeps the listening level");
+    }
+
+    section ("Every preset value is inside its knob's range (out of range would be clamped silently), names are unique");
+    {
+        std::set<juce::String> names;
+        for (const auto& preset : summit::params::factoryPresets())
+        {
+            check (names.insert (preset.name).second, juce::String ("unique name: ") + preset.name);
+            check (juce::String (preset.name).length() <= 24, juce::String ("short enough for FL's preset menu: ") + preset.name);
+            for (const auto& [id, value] : preset.values)
+            {
+                auto* r = p->apvts.getParameter (id);
+                check (r != nullptr, juce::String (preset.name) + ": no parameter " + id);
+                if (r == nullptr) continue;
+                const auto range = r->getNormalisableRange();
+                check (value >= range.start && value <= range.end, juce::String (preset.name) + ": " + id + " = " + juce::String (value)
+                       + " outside " + juce::String (range.start) + " .. " + juce::String (range.end));
+                check (juce::String (id) != summit::params::bypass && ! juce::String (id).startsWith ("elc"),
+                       juce::String (preset.name) + " must not set bypass or the listening setup");
+            }
+        }
+    }
+
+    section ("What each preset does to a typical unmastered mix at -18 LUFS (measured by the plugin's own meter)");
+    {
+        // A pre-master mix: kick, snare, hats, bass and a pad, at -18 LUFS integrated
+        auto mix = [sr] (int n)
+        {
+            const double t = n / sr, beat = std::fmod (t, 0.5), bar = std::fmod (t, 1.0);
+            const double kick = std::exp (-beat * 18.0) * std::sin (2.0 * juce::MathConstants<double>::pi * (50.0 + 120.0 * std::exp (-beat * 40.0)) * t);
+            const double snare = std::fmod (bar + 0.5, 1.0) < 0.15 ? std::exp (-std::fmod (bar + 0.5, 1.0) * 25.0) * (std::sin (n * 1.37) * std::sin (n * 0.913)) : 0.0;
+            const double hats = std::exp (-std::fmod (t, 0.125) * 60.0) * std::sin (n * 2.71) * std::sin (n * 1.93) * 0.3;
+            const double bass = 0.5 * std::sin (2.0 * juce::MathConstants<double>::pi * 55.0 * t);
+            const double pad = 0.15 * (std::sin (2.0 * juce::MathConstants<double>::pi * 220.0 * t) + std::sin (2.0 * juce::MathConstants<double>::pi * 277.2 * t)
+                                       + std::sin (2.0 * juce::MathConstants<double>::pi * 329.6 * t));
+            return (float) (0.5 * kick + 0.35 * snare + 0.25 * hats + 0.35 * bass + pad);
+        };
+        auto measure = [&] (int program, float inputGainDb, bool passThrough = false)
+        {
+            auto q = make (sr, 512);
+            q->setCurrentProgram (program);
+            setParam (q->apvts, summit::params::inGain, inputGainDb + q->apvts.getRawParameterValue (summit::params::inGain)->load());
+            if (passThrough)   // every section off: what goes in is what's measured
+                for (auto* id : { summit::params::eqOn, summit::params::compOn, summit::params::widthOn, summit::params::limOn })
+                    setParam (q->apvts, id, 0.0f);
+            juce::Random r2 (9);
+            run (*q, sr, 512, 1.0, 0.0f, r2, nullptr, mix);   // settle the smoothers and meters
+            q->getMeters().resetIntegratedRequest.store (true);
+            run (*q, sr, 512, 12.0, 0.0f, r2, nullptr, mix);
+            return q->getMeters().lufsI.load();
+        };
+        // Calibrate with every section off, so the meter reads the input itself
+        const float raw = measure (0, 0.0f, true), trim = -18.0f - raw;
+        check (std::abs (measure (0, trim, true) + 18.0f) < 0.2f, "the test mix goes in at -18 LUFS");
+        std::cout << "  " << juce::String ("preset").paddedRight (' ', 24) << "  LUFS out" << std::endl;
+        float streaming = 0.0f, apple = 0.0f, broadcast = 0.0f, club = 0.0f;
+        for (int i = 0; i < p->getNumPrograms(); ++i)
+        {
+            const float lufs = measure (i, trim);
+            const auto name = p->getProgramName (i);
+            std::cout << "  " << name.paddedRight (' ', 24) << "  " << juce::String (lufs, 1) << std::endl;
+            check (std::isfinite (lufs) && lufs > -40.0f && lufs < -3.0f, name + ": a sensible loudness (" + juce::String (lufs, 1) + " LUFS)");
+            if (name.startsWith ("Streaming")) streaming = lufs;
+            if (name.startsWith ("Apple")) apple = lufs;
+            if (name.startsWith ("Broadcast")) broadcast = lufs;
+            if (name.startsWith ("Club")) club = lufs;
+        }
+        // The presets named after a loudness target hit it (within 1 LU) on a mix at the usual -18 LUFS
+        check (std::abs (streaming + 14.0f) < 1.0f, "Streaming lands near -14 LUFS (" + juce::String (streaming, 1) + ")");
+        check (std::abs (apple + 16.0f) < 1.0f, "Apple Music lands near -16 LUFS (" + juce::String (apple, 1) + ")");
+        check (std::abs (broadcast + 23.0f) < 1.0f, "Broadcast lands near -23 LUFS (" + juce::String (broadcast, 1) + ")");
+        check (std::abs (club + 8.0f) < 1.0f, "Club Loud lands near -8 LUFS (" + juce::String (club, 1) + ")");
     }
 }
 

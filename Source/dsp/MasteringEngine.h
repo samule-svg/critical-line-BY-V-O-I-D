@@ -1,5 +1,5 @@
 // Critical Line - full mastering chain
-// Input -> EQ -> Drum Bands -> Punch -> Glue Comp -> Saturation (4x OS) -> Drum Clip (4x OS)
+// Input -> EQ -> Drum Bands -> 808 -> Punch -> Glue Comp -> Saturation (4x OS) -> Drum Clip (4x OS)
 //       -> Stereo Width -> TP Limiter -> Output -> [meters] -> Monitor EQ (equal-loudness, never rendered)
 #pragma once
 
@@ -11,6 +11,7 @@
 #include "LoudnessMeter.h"
 #include "DrumBands.h"
 #include "Clipper.h"
+#include "Bass808.h"
 #include "EqualLoudness.h"
 #include <atomic>
 
@@ -31,6 +32,7 @@ struct EngineSettings
     bool eqOn = true;     EqSettings eq;
     // drums page
     bool drumsOn = false; DrumSettings drums;
+    bool bass808On = false; Bass808Settings bass808;
     bool punchOn = false; PunchSettings punch;
     ClipSettings clip;    // has its own enabled flag
     bool compOn = true;   CompSettings comp;
@@ -53,6 +55,7 @@ struct EngineMeters
     std::atomic<float> correlation { 1.0f };
     std::atomic<float> drumBandDb[3] { { 0.0f }, { 0.0f }, { 0.0f } }; // signed transient gain change
     std::atomic<float> punchGrDb { 0.0f }, clipDb { 0.0f };
+    std::atomic<float> bass808GrDb { 0.0f }, bass808HarmDb { -100.0f };
     std::atomic<bool> resetIntegratedRequest { false };
     std::atomic<bool> monitorEqActive { false };
 
@@ -97,6 +100,7 @@ public:
         fs = sampleRate;
         eq.prepare (fs);
         drums.prepare (fs);
+        bass808.prepare (fs);
         punch.prepare (fs);
         clip.prepare (fs);
         comp.prepare (fs);
@@ -120,6 +124,7 @@ public:
         eqMix.reset (fs, 0.02, settings.eqOn ? 1.0f : 0.0f);
         compMix.reset (fs, 0.02, settings.compOn ? 1.0f : 0.0f);
         drumsMix.reset (fs, 0.02, settings.drumsOn ? 1.0f : 0.0f);
+        bass808Mix.reset (fs, 0.02, settings.bass808On ? 1.0f : 0.0f);
         punchMix.reset (fs, 0.02, settings.punchOn ? 1.0f : 0.0f);
         widthMix.reset (fs, 0.02, settings.widthOn ? 1.0f : 0.0f);
         limMix.reset (fs, 0.02, settings.limiterOn ? 1.0f : 0.0f);
@@ -129,7 +134,7 @@ public:
 
     void reset()
     {
-        eq.reset(); drums.reset(); punch.reset(); clip.reset(); comp.reset(); sat.reset(); width.reset(); limiter.reset();
+        eq.reset(); drums.reset(); bass808.reset(); punch.reset(); clip.reset(); comp.reset(); sat.reset(); width.reset(); limiter.reset();
         loudness.resetAll(); tpMeter.reset(); corr.reset();
         for (int ch = 0; ch < 2; ++ch) { limDry[ch].clear(); bypassDry[ch].clear(); }
     }
@@ -152,6 +157,7 @@ public:
             loudness.resetIntegrated();
 
         float inPk = 0.0f, outPk = 0.0f, tpk = 0.0f, cGr = 0.0f, lGr = 0.0f, pGr = 0.0f, clipMax = 0.0f;
+        float b808Gr = 0.0f, b808Harm = -100.0f;
         float bandAct[3] = { 0.0f, 0.0f, 0.0f };
 
         for (int start = 0; start < numSamples; start += kChunk)
@@ -176,6 +182,12 @@ public:
             if (drumsMix.getCurrent() > 0.0f)
                 for (int b = 0; b < 3; ++b)
                     if (std::abs (drums.getActivityDb (b)) > std::abs (bandAct[b])) bandAct[b] = drums.getActivityDb (b);
+            processSection (bass808, bass808Mix, bass808Off, l, r, n);
+            if (bass808Mix.getCurrent() > 0.0f)
+            {
+                b808Gr = std::max (b808Gr, bass808.getLastGainReductionDb());
+                b808Harm = std::max (b808Harm, bass808.getLastHarmonicsDb());
+            }
             processSection (punch, punchMix, punchOff, l, r, n);
             if (punchMix.getCurrent() > 0.0f) pGr = std::max (pGr, punch.getLastGainReductionDb());
             processSection (comp, compMix, compOff, l, r, n);
@@ -234,6 +246,8 @@ public:
         EngineMeters::storeMax (meters.limGrDb, lGr);
         EngineMeters::storeMax (meters.punchGrDb, pGr);
         EngineMeters::storeMax (meters.clipDb, clipMax);
+        EngineMeters::storeMax (meters.bass808GrDb, b808Gr);
+        EngineMeters::storeMax (meters.bass808HarmDb, b808Harm);
         for (int b = 0; b < 3; ++b)
             EngineMeters::storeAbsMax (meters.drumBandDb[b], bandAct[b]);
         meters.lufsM.store (loudness.getMomentary(), std::memory_order_relaxed);
@@ -286,12 +300,14 @@ private:
         eqMix.setTarget (settings.eqOn ? 1.0f : 0.0f);
         compMix.setTarget (settings.compOn ? 1.0f : 0.0f);
         drumsMix.setTarget (settings.drumsOn ? 1.0f : 0.0f);
+        bass808Mix.setTarget (settings.bass808On ? 1.0f : 0.0f);
         punchMix.setTarget (settings.punchOn ? 1.0f : 0.0f);
         widthMix.setTarget (settings.widthOn ? 1.0f : 0.0f);
         limMix.setTarget (settings.limiterOn ? 1.0f : 0.0f);
         bypassMix.setTarget (settings.bypass ? 1.0f : 0.0f);
         eq.setSettings (settings.eq);
         drums.setSettings (settings.drums);
+        bass808.setSettings (settings.bass808);
         clip.setSettings (settings.clip);
         {
             // Punch = parallel drum compressor: fast, high ratio, auto make-up so the
@@ -320,6 +336,7 @@ private:
 
     MasterEQ eq;
     DrumBands drums;
+    Bass808 bass808;
     GlueCompressor punch;
     Clipper clip;
     GlueCompressor comp;
@@ -332,9 +349,9 @@ private:
     LoudnessCompensation monitorEq;
 
     FixedDelay limDry[2], bypassDry[2];
-    LinearSmoother drumsMix, punchMix;
+    LinearSmoother drumsMix, bass808Mix, punchMix;
     LinearSmoother inGain, outGain, eqMix, compMix, widthMix, limMix, bypassMix;
-    bool eqOff = false, compOff = false, widthOff = false, drumsOff = false, punchOff = false;
+    bool eqOff = false, compOff = false, widthOff = false, drumsOff = false, bass808Off = false, punchOff = false;
     float byL[kChunk] {}, byR[kChunk] {}, dryL[kChunk] {}, dryR[kChunk] {};
 };
 

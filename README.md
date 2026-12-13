@@ -11,7 +11,7 @@
 A complete mastering chain in one VST3 (and AU on macOS), built with JUCE 8. Three pages: **MASTER**, **DRUMS** and **CONTOURS**.
 
 ```
-Input → EQ → Drum Bands → Punch → Glue Compressor → Saturation → Drum Clip → Stereo Width → True-Peak Limiter → Output
+Input → EQ → Drum Bands → 808 → Punch → Glue Compressor → Saturation → Drum Clip → Stereo Width → True-Peak Limiter → Output
                                                                         + LUFS / true-peak / correlation metering
                                                                         → Monitor EQ (contours page, listening only)
 ```
@@ -37,6 +37,7 @@ The plugin sits on your full mix, so it can't pull out the individual drum track
 |---|---|
 | **Drum Bands** | Crossover with two split points: *Kick / Snare* (40–400 Hz) and *Snare / Hats* (1–12 kHz). Linkwitz-Riley 24 dB/oct, phase-matched, so at neutral the bands add back to a flat response. A live display shows the bands, their gains and the transient activity |
 | **Kick / Snare-Body / Hats-Air** | Per band: **Attack** (−100…+100 %: sharper or softer hits), **Sustain** (−100…+100 %: longer or tighter tails), **Gain** (±12 dB) and **SOLO** to hear the band on its own. A bar under each title shows what the transient designer is doing |
+| **808** | Mastering for the 808, on the sub band of the mix (below **Freq**, 40–200 Hz; a Linkwitz-Riley crossover that adds back flat). **Mono** removes the stereo difference in that band, so the 808 is solid on club systems and vinyl. **Glue** evens out 808 notes whose level changes with pitch: a slow 3:1 compressor with half its gain reduction given back, slow enough that it can't follow a 40 Hz waveform and distort it. **Harmonics** adds exact 2nd and 3rd harmonics of the 808 (Chebyshev polynomials on the band, normalised by its level), so phones and laptop speakers that can't play the fundamental still show the 808, and the ear rebuilds the missing bass. **Character** goes from the 2nd (a warm octave) to the 3rd (grittier, more present). **Gain** sets the 808 band's level. The meter shows how hard the glue is working |
 | **Punch** | Parallel drum compressor (6:1, fast, auto makeup) with threshold, attack, release and mix, for New-York-style thickness |
 | **Drum Clip** | 4× oversampled soft clipper before the limiter. It shaves the sharpest drum peaks so the limiter pumps less. Drive and softness controls, plus a meter showing how many dB were clipped |
 
@@ -63,13 +64,13 @@ Details that matter in FL Studio:
 * **FL's bypass is routed to the plugin's own bypass.** It's click-free and stays latency-aligned, so toggling it never shifts timing.
 * Every on/off switch crossfades, so nothing clicks when you automate it.
 * Integrated LUFS resets automatically each time playback starts, and there's a manual Reset too.
-* **33 factory presets** appear in FL's preset menu (see *Presets* below).
+* **34 factory presets** appear in FL's preset menu (see *Presets* below).
 * The page you were on is saved with the project. Presets never change the Contours-page settings, since those describe your listening setup rather than the master.
 * The window is resizable (drag the corner) and double-clicking a knob resets it.
 
 ## Presets
 
-33 starting points. Each one sets the whole chain; the Contours page (your listening setup) is never touched.
+34 starting points. Each one sets the whole chain; the Contours page (your listening setup) is never touched.
 The loudness column is what each preset gives a typical unmastered mix that goes in at −18 LUFS (measured
 by the plugin's own meter in the tests). Your mix will land somewhere else, so always finish by setting
 the Limiter Gain against the Integrated meter.
@@ -83,8 +84,8 @@ the Limiter Gain against the Integrated meter.
 | | Wide & Clean | −14.7 | | Orchestral Wide | −19.0 |
 | Drums | Punchy Drums | −13.5 | | Acoustic Intimate | −17.8 |
 | | Tight Kick & Snare | −16.2 | | Ambient Space | −17.3 |
-| Genres | Hip-Hop Boom | −10.8 | Targets | Streaming (−14 LUFS) | −14.1 |
-| | Trap 808 | −10.5 | | Apple Music (−16) | −16.0 |
+| Genres | Hip-Hop Boom | −10.4 | Targets | Streaming (−14 LUFS) | −14.1 |
+| | Trap 808 | −9.4 | | Apple Music (−16) | −16.0 |
 | | EDM Festival | −7.3 | | Broadcast (−23) | −23.0 |
 | | Techno Warehouse | −10.8 | | Club Loud (−8) | −8.3 |
 | | House Groove | −12.5 | | Vinyl Prep (−3 dBTP, mono bass to 300 Hz) | −17.2 |
@@ -92,7 +93,7 @@ the Limiter Gain against the Integrated meter.
 | | Dubstep Weight | −10.3 | | Crystal Air | −15.4 |
 | | Pop Radio | −10.7 | Fixes | Muddy Mix Rescue | −16.8 |
 | | Rock Anthem | −9.5 | | Harsh Top Tamer | −16.6 |
-| | Metal Wall | −11.7 | | | |
+| | Metal Wall | −11.7 | 808 | 808 Translate | −12.4 |
 
 The four target presets are tested to land within 1 LU of their target on that −18 LUFS mix.
 Broadcast also keeps true peak at −2 dBTP or lower (EBU R128 asks for −1).
@@ -165,6 +166,7 @@ The test suite (`tests/test_engine.cpp`) runs under AddressSanitizer and UBSan, 
 * Loudness meter against the EBU Tech 3341 reference cases at 3 sample rates.
 * Whole-chain latency and transparency at 4 sample rates, plus no clicks when any switch toggles.
 * A fuzz test with random parameters, random block sizes (including 0 and 4097), and sample rates from 22.05 to 192 kHz.
+* 808: the band split adds back flat within 0.02 dB (3 sample rates, 3 split points). Mono removes a sub side signal and leaves stereo above the band alone. The added 2nd and 3rd harmonics land within 0.6 dB of their set level at any input level, with nothing above the 3rd. Glue follows its static curve within 0.6 dB, brings notes 12 dB apart to under 8 dB apart, and adds no distortion to steady 35–90 Hz notes (harmonics < −40 dB). Gain moves only the 808 band.
 * Drums: the crossover sums flat within 0.02 dB. Attack ±100 % moves crest factor by +6 / −2.5 dB. Sustain ±100 % moves tail energy by ±5 dB. Steady bass tones under heavy shaping show no ripple distortion (harmonics < −40 dB). Solo outputs exactly the band. The clipper is latency-aligned and actually shaves peaks.
 * Contours:
   * The model reads phon = dB SPL at 1 kHz, and phon ↔ SPL round-trips exactly.

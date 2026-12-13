@@ -337,6 +337,9 @@ void testEditor (const juce::String& shotPrefix)
         p->uiPage.store (page);
         setParam (p->apvts, summit::params::drumOn, 1.0f);
         setParam (p->apvts, summit::params::satOn, 1.0f);
+        setParam (p->apvts, summit::params::b808On, 1.0f);
+        setParam (p->apvts, summit::params::b808Glue, 60.0f);
+        setParam (p->apvts, summit::params::b808Harm, 50.0f);
         std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
         check (ed != nullptr, juce::String ("editor opens on the ") + pages[page] + " page");
         if (ed == nullptr) continue;

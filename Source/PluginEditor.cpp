@@ -769,6 +769,7 @@ SummitMasterEditor::SummitMasterEditor (SummitMasterProcessor& p)
       hatsSec   (p.apvts, "HATS / AIR", nullptr, 3),
       punchSec  (p.apvts, "PUNCH  (parallel)", P::punchOn, 4),
       clipSec   (p.apvts, "DRUM CLIP", P::clipOn, 2),
+      bass808Sec (p.apvts, "808", P::b808On, 6),
       bandView (p),
       contourSec (p.apvts, "EQUAL-LOUDNESS CONTOURS  (Fletcher-Munson / ISO 226)", nullptr, 1),
       monitorSec (p.apvts, "MONITOR EQ  (listening only, never rendered)", nullptr, 3),
@@ -843,7 +844,16 @@ SummitMasterEditor::SummitMasterEditor (SummitMasterProcessor& p)
     clipSec.addKnob (p.apvts, P::clipSoft, "Softness");
     clipSec.setActivityStyle (Section::ActivityStyle::reduction);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &drumBands, &kickSec, &snareSec, &hatsSec, &punchSec, &clipSec })
+    // 808: the sub band of the mix. Meter: how hard the glue is pulling loud notes down
+    bass808Sec.addKnob (p.apvts, P::b808Freq, "Freq");
+    bass808Sec.addKnob (p.apvts, P::b808Mono, "Mono");
+    bass808Sec.addKnob (p.apvts, P::b808Glue, "Glue");
+    bass808Sec.addKnob (p.apvts, P::b808Harm, "Harmonics");
+    bass808Sec.addKnob (p.apvts, P::b808Char, "Character");
+    bass808Sec.addKnob (p.apvts, P::b808Gain, "Gain");
+    bass808Sec.setActivityStyle (Section::ActivityStyle::reduction);
+
+    for (auto* c : std::initializer_list<juce::Component*> { &drumBands, &kickSec, &snareSec, &hatsSec, &punchSec, &bass808Sec, &clipSec })
         drumPage.addAndMakeVisible (c);
     drumPage.addAndMakeVisible (bandView);
 
@@ -1061,7 +1071,10 @@ void SummitMasterEditor::resized()
         hatsSec.setBounds (bands);
         a.removeFromTop (gap);
 
-        punchSec.setBounds (a.removeFromLeft (540)); a.removeFromLeft (gap);
+        // in signal-flow order: Punch, then the 808 band, then the clipper before the limiter
+        const int knobW = (a.getWidth() - 2 * gap) / 12;
+        punchSec.setBounds (a.removeFromLeft (knobW * 4)); a.removeFromLeft (gap);
+        bass808Sec.setBounds (a.removeFromLeft (knobW * 6)); a.removeFromLeft (gap);
         clipSec.setBounds (a);
     }
 
@@ -1102,6 +1115,7 @@ void SummitMasterEditor::timerCallback()
     hatsSec.setActivity (act[2]);
     punchSec.setActivity (summit::EngineMeters::consume (m.punchGrDb, 0.0f));
     clipSec.setActivity (summit::EngineMeters::consume (m.clipDb, 0.0f));
+    bass808Sec.setActivity (summit::EngineMeters::consume (m.bass808GrDb, 0.0f));
 
     if (contoursPage.isVisible())
     {

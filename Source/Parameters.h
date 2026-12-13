@@ -24,6 +24,8 @@ SUMMIT_PARAM (snrAtk) SUMMIT_PARAM (snrSus) SUMMIT_PARAM (snrGain) SUMMIT_PARAM 
 SUMMIT_PARAM (hatAtk) SUMMIT_PARAM (hatSus) SUMMIT_PARAM (hatGain) SUMMIT_PARAM (hatSolo)
 SUMMIT_PARAM (punchOn) SUMMIT_PARAM (punchThr) SUMMIT_PARAM (punchAtk) SUMMIT_PARAM (punchRel) SUMMIT_PARAM (punchMix)
 SUMMIT_PARAM (clipOn) SUMMIT_PARAM (clipDrive) SUMMIT_PARAM (clipSoft)
+SUMMIT_PARAM (b808On) SUMMIT_PARAM (b808Freq) SUMMIT_PARAM (b808Mono) SUMMIT_PARAM (b808Glue)
+SUMMIT_PARAM (b808Harm) SUMMIT_PARAM (b808Char) SUMMIT_PARAM (b808Gain)
 // contours page
 SUMMIT_PARAM (elcMode) SUMMIT_PARAM (elcListen) SUMMIT_PARAM (elcRef) SUMMIT_PARAM (elcCal)
 #undef SUMMIT_PARAM
@@ -54,7 +56,8 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     AudioProcessorValueTreeState::ParameterLayout layout;
 
     auto addFloat = [&] (const char* id, const String& name, NormalisableRange<float> range, float def,
-                         std::function<String (float, int)> toText, const String& label = {})
+                         std::function<String (float, int)> toText, const String& label = {},
+                         std::function<float (const String&)> customFromText = {})
     {
         // Typed values: accept what the knob shows ("4.11 kHz", "Off", "-1.00 dBTP", "+40 %")
         auto fromText = [lowest = range.start] (const String& text)
@@ -69,7 +72,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         };
         layout.add (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, range, def,
                         AudioParameterFloatAttributes().withLabel (label).withStringFromValueFunction (std::move (toText))
-                                                       .withValueFromStringFunction (fromText)));
+                                                       .withValueFromStringFunction (customFromText ? customFromText : fromText)));
     };
     auto addBool = [&] (const char* id, const String& name, bool def)
     {
@@ -142,6 +145,20 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     addBool  (clipOn, "Clip On", false);
     addFloat (clipDrive, "Clip Drive",    { 0.0f, 12.0f, 0.01f }, 3.0f, dB, "dB");
     addFloat (clipSoft,  "Clip Softness", { 0.0f, 100.0f, 0.1f }, 50.0f, pct, "%");
+    // 808: the sub band of the mix (see dsp/Bass808.h)
+    addBool  (b808On,   "808 On", false);
+    addFloat (b808Freq, "808 Freq",      skewed (40.0f, 200.0f, 100.0f), 100.0f, hz, "Hz");
+    addFloat (b808Mono, "808 Mono",      { 0.0f, 100.0f, 0.1f }, 100.0f, pct, "%");
+    addFloat (b808Glue, "808 Glue",      { 0.0f, 100.0f, 0.1f }, 0.0f, pct, "%");
+    addFloat (b808Harm, "808 Harmonics", { 0.0f, 100.0f, 0.1f }, 0.0f, pct, "%");
+    addFloat (b808Char, "808 Character", { 0.0f, 100.0f, 0.1f }, 30.0f,
+              [] (float v, int) { return v < 1.0f ? String ("2nd") : v > 99.0f ? String ("3rd") : fmt (v, 0, "%"); }, "%",
+              [] (const String& t)   // the ends read "2nd" and "3rd": typing those means 0 % and 100 %
+              {
+                  const auto l = t.trim().toLowerCase();
+                  return l.startsWith ("2nd") ? 0.0f : l.startsWith ("3rd") ? 100.0f : l.retainCharacters ("0123456789.").getFloatValue();
+              });
+    addFloat (b808Gain, "808 Gain",      { -12.0f, 12.0f, 0.01f }, 0.0f, dB, "dB");
 
     // ---- contours page (monitor-only EQ: never active while the host renders)
     auto phonTxt = [] (float v, int) { return fmt (v, 0, "phon"); };
@@ -175,6 +192,8 @@ public:
                 pBand[b][k] = get (bandIds[b][k]);
         pPunchOn = get (punchOn); pPThr = get (punchThr); pPAtk = get (punchAtk); pPRel = get (punchRel); pPMix = get (punchMix);
         pClipOn = get (clipOn); pClipDrive = get (clipDrive); pClipSoft = get (clipSoft);
+        p808On = get (b808On); p808Freq = get (b808Freq); p808Mono = get (b808Mono); p808Glue = get (b808Glue);
+        p808Harm = get (b808Harm); p808Char = get (b808Char); p808Gain = get (b808Gain);
         pElcMode = get (elcMode); pElcListen = get (elcListen); pElcRef = get (elcRef);
     }
 
@@ -209,6 +228,9 @@ public:
         s.punchOn = b (pPunchOn);
         s.punch.thresholdDb = v (pPThr); s.punch.attackMs = v (pPAtk); s.punch.releaseMs = v (pPRel); s.punch.mix = v (pPMix) * 0.01f;
         s.clip.enabled = b (pClipOn); s.clip.driveDb = v (pClipDrive); s.clip.softness = v (pClipSoft) * 0.01f;
+        s.bass808On = b (p808On);
+        s.bass808.freqHz = v (p808Freq); s.bass808.mono = v (p808Mono) * 0.01f; s.bass808.glue = v (p808Glue) * 0.01f;
+        s.bass808.harmonics = v (p808Harm) * 0.01f; s.bass808.character = v (p808Char) * 0.01f; s.bass808.gainDb = v (p808Gain);
         s.monitorEq.mode = juce::jlimit (0, 2, juce::roundToInt (v (pElcMode)));
         s.monitorEq.listenPhon = v (pElcListen);
         s.monitorEq.refPhon = v (pElcRef);
@@ -229,6 +251,7 @@ private:
                        *pSatOn, *pDrive, *pSMix, *pWOn, *pWidth, *pMono,
                        *pLimOn, *pLimG, *pCeil, *pLimRel, *pOut, *pBypass,
                        *pDrumOn, *pXLow, *pXHigh, *pPunchOn, *pPThr, *pPAtk, *pPRel, *pPMix, *pClipOn, *pClipDrive, *pClipSoft,
+                       *p808On, *p808Freq, *p808Mono, *p808Glue, *p808Harm, *p808Char, *p808Gain,
                        *pElcMode, *pElcListen, *pElcRef;
     std::atomic<float>* pBand[3][4] {};
 };
@@ -273,10 +296,12 @@ inline const std::vector<Preset>& factoryPresets()
         { "Hip-Hop Boom",       { { lowCut, 25.0f }, { lsGain, 2.0f }, { lsFreq, 70.0f }, { midFreq, 350.0f }, { midGain, -1.5f }, { midQ, 0.8f },
                                   { compThr, -20.0f }, { compRatio, 2.5f }, { compAtt, 25.0f }, { compRel, 150.0f }, { compMakeup, 2.0f },
                                   { drumOn, 1.0f }, { kickAtk, 30.0f }, { snrAtk, 35.0f }, { punchOn, 1.0f }, { punchThr, -22.0f }, { punchMix, 25.0f },
+                                  { b808On, 1.0f }, { b808Freq, 90.0f }, { b808Glue, 30.0f }, { b808Harm, 20.0f }, { b808Char, 20.0f },
                                   { monoBass, 120.0f }, { limGain, 6.0f }, { limCeiling, -1.0f }, { limRelease, 80.0f } } },
         { "Trap 808",           { { lowCut, 22.0f }, { lsGain, 2.5f }, { lsFreq, 55.0f }, { hsGain, 2.0f }, { hsFreq, 11000.0f },
                                   { compThr, -18.0f }, { compRatio, 2.0f }, { compAtt, 30.0f }, { compRel, 100.0f }, { compScHpf, 120.0f },
                                   { drumOn, 1.0f }, { hatAtk, 25.0f }, { snrAtk, 30.0f }, { clipOn, 1.0f }, { clipDrive, 3.0f }, { clipSoft, 40.0f },
+                                  { b808On, 1.0f }, { b808Freq, 110.0f }, { b808Glue, 50.0f }, { b808Harm, 40.0f }, { b808Char, 35.0f },
                                   { monoBass, 140.0f }, { limGain, 8.0f }, { limCeiling, -0.8f }, { limRelease, 50.0f } } },
         { "EDM Festival",       { { lowCut, 28.0f }, { lsGain, 1.5f }, { lsFreq, 80.0f }, { hsGain, 2.0f }, { hsFreq, 10000.0f },
                                   { compThr, -16.0f }, { compRatio, 3.0f }, { compAtt, 10.0f }, { compRel, 80.0f }, { compMakeup, 2.0f },
@@ -354,6 +379,12 @@ inline const std::vector<Preset>& factoryPresets()
         { "Crystal Air",        { { lowCut, 25.0f }, { midFreq, 300.0f }, { midGain, -1.0f }, { hsGain, 3.0f }, { hsFreq, 12000.0f },
                                   { compThr, -22.0f }, { compRatio, 1.8f }, { width, 120.0f }, { monoBass, 120.0f },
                                   { limGain, 4.0f }, { limCeiling, -1.0f }, { limRelease, 100.0f } } },
+
+        // ---- 808
+        { "808 Translate",      { { lowCut, 22.0f }, { b808On, 1.0f }, { b808Freq, 120.0f }, { b808Mono, 100.0f }, { b808Glue, 40.0f },
+                                  { b808Harm, 70.0f }, { b808Char, 45.0f }, { b808Gain, -1.0f },
+                                  { compThr, -20.0f }, { compRatio, 2.0f }, { compScHpf, 120.0f },
+                                  { limGain, 6.0f }, { limCeiling, -1.0f }, { limRelease, 60.0f } } },
 
         // ---- Fixes
         { "Muddy Mix Rescue",   { { lowCut, 35.0f }, { midFreq, 300.0f }, { midGain, -3.0f }, { midQ, 1.0f }, { hsGain, 1.5f }, { hsFreq, 10000.0f },

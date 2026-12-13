@@ -211,7 +211,7 @@ private:
     summit::ui::Section input, eq, comp, sat, stereo, limiter, output;
     summit::ui::EqCurve eqCurve;
 
-    summit::ui::Section drumBands, kickSec, snareSec, hatsSec, punchSec, clipSec;
+    summit::ui::Section drumBands, kickSec, snareSec, hatsSec, punchSec, clipSec, bass808Sec;
     summit::ui::DrumBandView bandView;
 
     summit::ui::Section contourSec, monitorSec, balanceSec;

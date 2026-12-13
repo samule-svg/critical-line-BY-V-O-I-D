@@ -703,6 +703,118 @@ static void testEngineLatencyAndTransparency()
     }
 }
 
+
+//==============================================================================
+// 808 section
+static std::vector<float> run808 (const Bass808Settings& st, double fs, std::vector<float> L, std::vector<float> R, std::vector<float>* outR = nullptr)
+{
+    Bass808 b; b.setSettings (st); b.prepare (fs);
+    for (size_t i = 0; i < L.size(); i += 32)
+        b.process (L.data() + i, R.data() + i, (int) std::min<size_t> (32, L.size() - i));
+    if (outR != nullptr) *outR = R;
+    return L;
+}
+
+static void test808Crossover()
+{
+    std::printf ("[808: the band split adds back flat; mono only touches the sub]\n");
+    for (double fs : { 44100.0, 48000.0, 96000.0 })
+        for (float fx : { 40.0f, 100.0f, 200.0f })
+        {
+            Bass808Settings st; st.freqHz = fx; st.mono = 0.0f;
+            double worst = 0.0;
+            for (double f : { 25.0, 50.0, 80.0, 120.0, 300.0, 1000.0, 5000.0, 15000.0 })
+            {
+                const auto out = run808 (st, fs, sine (f, fs, (size_t) fs, -12), sine (f, fs, (size_t) fs, -12));
+                worst = std::max (worst, std::abs (goertzelDb (out, (size_t) fs / 2, (size_t) fs / 2, f, fs) + 12.0));
+            }
+            CHECK (worst < 0.02, "fs=%g split %g Hz: flat within %.4f dB", fs, fx, worst);
+        }
+    const double fs = 48000;
+    Bass808Settings st; st.freqHz = 100.0f; st.mono = 1.0f;
+    // a sub tone that's only in the side signal (opposite in the two speakers) is removed...
+    auto sideL = sine (45, fs, (size_t) fs, -6), sideR = sideL;
+    for (auto& v : sideR) v = -v;
+    std::vector<float> outR;
+    const auto outL = run808 (st, fs, sideL, sideR, &outR);
+    CHECK (goertzelDb (outL, (size_t) fs / 2, (size_t) fs / 2, 45, fs) < -30.0, "Mono 100 %%: a 45 Hz side signal is removed (%.1f dB)",
+           goertzelDb (outL, (size_t) fs / 2, (size_t) fs / 2, 45, fs));
+    // ...while stereo above the band is untouched
+    auto hiL = sine (2000, fs, (size_t) fs, -6), hiR = hiL;
+    for (auto& v : hiR) v = -v;
+    const auto hiOut = run808 (st, fs, hiL, hiR);
+    CHECK (std::abs (goertzelDb (hiOut, (size_t) fs / 2, (size_t) fs / 2, 2000, fs) + 6.0) < 0.05, "Mono leaves 2 kHz stereo alone");
+}
+
+static void test808Harmonics()
+{
+    std::printf ("[808: exact 2nd / 3rd harmonics, at any level]\n");
+    const double fs = 48000;
+    for (double ampDb : { -6.0, -26.0 })
+        for (float character : { 0.0f, 0.5f, 1.0f })
+        {
+            Bass808Settings st; st.freqHz = 120.0f; st.mono = 1.0f; st.harmonics = 1.0f; st.character = character;
+            const auto out = run808 (st, fs, sine (50, fs, (size_t) fs * 2, ampDb), sine (50, fs, (size_t) fs * 2, ampDb));
+            const double fund = goertzelDb (out, (size_t) fs, (size_t) fs, 50, fs);
+            const double h2 = goertzelDb (out, (size_t) fs, (size_t) fs, 100, fs) - fund;
+            const double h3 = goertzelDb (out, (size_t) fs, (size_t) fs, 150, fs) - fund;
+            const double want2 = 20 * std::log10 (std::max (1e-9, (double) Bass808::secondHarmonic (st)));
+            const double want3 = 20 * std::log10 (std::max (1e-9, (double) Bass808::thirdHarmonic (st)));
+            if (character < 1.0f)
+                CHECK (std::abs (h2 - want2) < 0.6, "%g dBFS, character %.1f: 2nd harmonic %.2f dB (want %.2f)", ampDb, character, h2, want2);
+            else
+                CHECK (h2 < -50.0, "%g dBFS, character 1: no 2nd harmonic (%.1f dB)", ampDb, h2);
+            if (character > 0.0f)
+                CHECK (std::abs (h3 - want3) < 0.6, "%g dBFS, character %.1f: 3rd harmonic %.2f dB (want %.2f)", ampDb, character, h3, want3);
+            else
+                CHECK (h3 < -50.0, "%g dBFS, character 0: no 3rd harmonic (%.1f dB)", ampDb, h3);
+            double higher = -200.0;
+            for (int h = 4; h <= 7; ++h) higher = std::max (higher, goertzelDb (out, (size_t) fs, (size_t) fs, 50.0 * h, fs) - fund);
+            CHECK (higher < -45.0, "%g dBFS, character %.1f: nothing above the 3rd (%.1f dB)", ampDb, character, higher);
+        }
+    Bass808Settings off; off.mono = 1.0f;
+    const auto out = run808 (off, fs, sine (50, fs, (size_t) fs * 2, -6), sine (50, fs, (size_t) fs * 2, -6));
+    CHECK (goertzelDb (out, (size_t) fs, (size_t) fs, 100, fs) < -80.0, "Harmonics 0 adds nothing");
+}
+
+static void test808Glue()
+{
+    std::printf ("[808: glue evens out notes, slowly enough not to distort them]\n");
+    const double fs = 48000;
+    Bass808Settings st; st.freqHz = 120.0f; st.mono = 1.0f; st.glue = 0.6f;
+    double prevOut = -200.0;
+    for (double inDb : { -36.0, -24.0, -18.0, -12.0, -6.0 })
+    {
+        const auto out = run808 (st, fs, sine (45, fs, (size_t) fs * 3, inDb), sine (45, fs, (size_t) fs * 3, inDb));
+        const double outDb = goertzelDb (out, (size_t) fs * 2, (size_t) fs, 45, fs);
+        const double want = inDb + Bass808::glueGainDb ((float) inDb, st.glue);
+        CHECK (std::abs (outDb - want) < 0.6, "45 Hz at %g dBFS comes out at %.2f dB (static curve %.2f)", inDb, outDb, want);
+        CHECK (outDb > prevOut, "louder in, louder out (%.2f after %.2f)", outDb, prevOut);
+        prevOut = outDb;
+    }
+    // two notes 12 dB apart come out closer together
+    const auto loud = run808 (st, fs, sine (45, fs, (size_t) fs * 3, -6), sine (45, fs, (size_t) fs * 3, -6));
+    const auto soft = run808 (st, fs, sine (45, fs, (size_t) fs * 3, -18), sine (45, fs, (size_t) fs * 3, -18));
+    const double spread = goertzelDb (loud, (size_t) fs * 2, (size_t) fs, 45, fs) - goertzelDb (soft, (size_t) fs * 2, (size_t) fs, 45, fs);
+    CHECK (spread < 8.0, "notes 12 dB apart end up %.1f dB apart", spread);
+    // heavy glue on steady low notes: no ripple distortion
+    for (double f : { 35.0, 45.0, 60.0, 90.0 })
+    {
+        Bass808Settings g; g.freqHz = 150.0f; g.mono = 1.0f; g.glue = 1.0f;
+        const auto out = run808 (g, fs, sine (f, fs, (size_t) fs * 3, -6), sine (f, fs, (size_t) fs * 3, -6));
+        const double fund = goertzelDb (out, (size_t) fs * 2, (size_t) fs, f, fs);
+        double worst = -200.0;
+        for (int h = 2; h <= 5; ++h) worst = std::max (worst, goertzelDb (out, (size_t) fs * 2, (size_t) fs, f * h, fs) - fund);
+        CHECK (worst < -40.0, "%g Hz under full glue: harmonics %.1f dB (want < -40)", f, worst);
+    }
+    // gain moves only the 808 band
+    Bass808Settings up; up.freqHz = 100.0f; up.mono = 1.0f; up.gainDb = 6.0f;
+    const auto sub = run808 (up, fs, sine (40, fs, (size_t) fs, -12), sine (40, fs, (size_t) fs, -12));
+    const auto top = run808 (up, fs, sine (1000, fs, (size_t) fs, -12), sine (1000, fs, (size_t) fs, -12));
+    CHECK (std::abs (goertzelDb (sub, (size_t) fs / 2, (size_t) fs / 2, 40, fs) + 6.0) < 0.3, "Gain +6 dB lifts a 40 Hz 808 by 6 dB");
+    CHECK (std::abs (goertzelDb (top, (size_t) fs / 2, (size_t) fs / 2, 1000, fs) + 12.0) < 0.05, "and leaves 1 kHz alone");
+}
+
 static void testToggleClicks()
 {
     std::printf ("[engine toggles - no clicks]\n");
@@ -711,6 +823,7 @@ static void testToggleClicks()
     s.compOn = true; s.comp.thresholdDb = -30; s.comp.ratio = 4;
     s.sat.enabled = true; s.sat.driveDb = 6; s.eq.lowShelfDb = 4; s.width.width = 1.5f; s.limiter.ceilingDb = -1;
     s.drums.band[0].attack = 0.5f; s.drums.band[1].sustain = -0.5f; s.clip.driveDb = 4;
+    s.bass808.glue = 0.5f; s.bass808.harmonics = 0.6f; s.bass808.gainDb = 3.0f;
     e.setSettings (s); e.prepare (fs, 256);
     auto L = sine (220, fs, (size_t) fs * 4, -12), R = sine (220, fs, (size_t) fs * 4, -12, 0.3);
     float maxJump = 0;
@@ -723,6 +836,7 @@ static void testToggleClicks()
         [] (EngineSettings& x) { x.widthOn = ! x.widthOn; },
         [] (EngineSettings& x) { x.limiterOn = ! x.limiterOn; },
         [] (EngineSettings& x) { x.drumsOn = ! x.drumsOn; },
+        [] (EngineSettings& x) { x.bass808On = ! x.bass808On; },
         [] (EngineSettings& x) { x.punchOn = ! x.punchOn; },
         [] (EngineSettings& x) { x.clip.enabled = ! x.clip.enabled; },
         [] (EngineSettings& x) { x.drums.band[1].solo = ! x.drums.band[1].solo; },
@@ -774,6 +888,8 @@ static void testFuzzAndCeiling()
             s.punchOn = u (rng) > 0.5f; s.punch.thresholdDb = -40 * u (rng); s.punch.attackMs = 0.1f + 50 * u (rng);
             s.punch.releaseMs = 20 + 480 * u (rng); s.punch.mix = u (rng);
             s.clip.enabled = u (rng) > 0.5f; s.clip.driveDb = 12 * u (rng); s.clip.softness = u (rng);
+            s.bass808On = u (rng) > 0.5f; s.bass808.freqHz = 40 + 160 * u (rng); s.bass808.mono = u (rng); s.bass808.glue = u (rng);
+            s.bass808.harmonics = u (rng); s.bass808.character = u (rng); s.bass808.gainDb = -12 + 24 * u (rng);
             // monitor EQ is after the limiter and pads its boosts, so the ceiling still holds
             s.monitorEq.mode = (int) (u (rng) * 3); s.monitorEq.listenPhon = 20 + 80 * u (rng); s.monitorEq.refPhon = 20 + 80 * u (rng);
             e.setSettings (s);
@@ -841,6 +957,9 @@ int main (int argc, char** argv)
     testDrumTransients();
     testDrumSteadyToneDistortion();
     testDrumSolo();
+    test808Crossover();
+    test808Harmonics();
+    test808Glue();
     testClipper();
     testIso226();
     testMonitorEqFit();

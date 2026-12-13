@@ -64,13 +64,13 @@ Details that matter in FL Studio:
 * **FL's bypass is routed to the plugin's own bypass.** It's click-free and stays latency-aligned, so toggling it never shifts timing.
 * Every on/off switch crossfades, so nothing clicks when you automate it.
 * Integrated LUFS resets automatically each time playback starts, and there's a manual Reset too.
-* **34 factory presets** appear in FL's preset menu (see *Presets* below).
+* **40 factory presets** appear in FL's preset menu (see *Presets* below).
 * The page you were on is saved with the project. Presets never change the Contours-page settings, since those describe your listening setup rather than the master.
 * The window is resizable (drag the corner) and double-clicking a knob resets it.
 
 ## Presets
 
-34 starting points. Each one sets the whole chain; the Contours page (your listening setup) is never touched.
+40 starting points. Each one sets the whole chain; the Contours page (your listening setup) is never touched.
 The loudness column is what each preset gives a typical unmastered mix that goes in at −18 LUFS (measured
 by the plugin's own meter in the tests). Your mix will land somewhere else, so always finish by setting
 the Limiter Gain against the Integrated meter.
@@ -94,6 +94,9 @@ the Limiter Gain against the Integrated meter.
 | | Pop Radio | −10.7 | Fixes | Muddy Mix Rescue | −16.8 |
 | | Rock Anthem | −9.5 | | Harsh Top Tamer | −16.6 |
 | | Metal Wall | −11.7 | 808 | 808 Translate | −12.4 |
+| Dark trap | Dark Trap | −10.0 | Dark trap | Phonk Night | −11.6 |
+| | Distorted 808 Dark | −9.2 | | Rage Underground | −6.3 |
+| | Drill Slide | −9.7 | | Midnight Trap | −13.2 |
 
 The four target presets are tested to land within 1 LU of their target on that −18 LUFS mix.
 Broadcast also keeps true peak at −2 dBTP or lower (EBU R128 asks for −1).

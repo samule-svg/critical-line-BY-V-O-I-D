@@ -594,13 +594,21 @@ static void testMonitorEqFit()
                 LoudnessCompensation m; m.prepare (fs);
                 LoudnessCompensation::Settings st; st.mode = mode; st.listenPhon = listen; st.refPhon = 83;
                 m.setSettings (st, false);
-                // cost of one incremental step (what the audio thread pays per block)
+                // cost of one incremental step (what the audio thread pays per block): the median of
+                // 51 blocks, so one stall on a busy shared machine (as on CI) can't fail it, while a
+                // genuinely slow fit still does
                 float zl[64] = {}, zr[64] = {};
-                auto t0 = std::chrono::steady_clock::now();
-                m.process (zl, zr, 64);
-                const double ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count();
+                std::vector<double> steps;
+                for (int k = 0; k < 51; ++k)
+                {
+                    auto t0 = std::chrono::steady_clock::now();
+                    m.process (zl, zr, 64);
+                    steps.push_back (std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count());
+                }
+                std::nth_element (steps.begin(), steps.begin() + 25, steps.end());
+                const double ms = steps[25];
                #if ! SUMMIT_UNDER_SANITIZER
-                CHECK (ms < 0.25, "one fit step per block is cheap (%.3f ms)", ms); // timing is meaningless under sanitizers
+                CHECK (ms < 0.25, "one fit step per block is cheap (median %.3f ms)", ms); // timing is meaningless under sanitizers
                #endif
                 m.fitToCompletion();
                 double worst = 0;
